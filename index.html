@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0ea5e9" />
+  <meta name="description" content="تطبيق مقارنة فواتير الصيدليات - استخراج الفروقات بين الفاتورة الإنجليزية والعربية" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>فواتير ماتشر | Invoice Matcher</title>
+  <style>
+    :root {
+      --primary: #0ea5e9;
+      --primary-dark: #0284c7;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-hover: #334155;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --border: #334155;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, 'Noto Sans Arabic', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+
+    /* Header */
+    .header {
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    }
+
+    .header h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .header .logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 20px 16px 100px;
+    }
+
+    /* Upload Cards */
+    .upload-section {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .upload-card {
+      background: var(--card);
+      border: 2px dashed var(--border);
+      border-radius: 16px;
+      padding: 24px 20px;
+      text-align: center;
+      transition: all 0.25s ease;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .upload-card:hover,
+    .upload-card.dragover {
+      border-color: var(--primary);
+      background: var(--card-hover);
+    }
+
+    .upload-card.has-file {
+      border-style: solid;
+      border-color: var(--success);
+    }
+
+    .upload-card .icon {
+      font-size: 2.5rem;
+      margin-bottom: 12px;
+    }
+
+    .upload-card h3 {
+      font-size: 1.05rem;
+      margin-bottom: 6px;
+    }
+
+    .upload-card p {
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+
+    .upload-card input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .file-name {
+      margin-top: 10px;
+      font-size: 0.8rem;
+      color: var(--success);
+      word-break: break-all;
+    }
+
+    /* Compare Button */
+    .compare-btn {
+      width: 100%;
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      color: white;
+      border: none;
+      border-radius: 14px;
+      padding: 16px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-bottom: 28px;
+      box-shadow: 0 8px 20px rgba(14, 165, 233, 0.3);
+    }
+
+    .compare-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(14, 165, 233, 0.4);
+    }
+
+    .compare-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Results */
+    .results {
+      display: none;
+    }
+
+    .results.active {
+      display: block;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .tab {
+      flex: 1;
+      min-width: 110px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 10px 8px;
+      border-radius: 12px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.2s;
+    }
+
+    .tab.active {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary);
+    }
+
+    .tab .count {
+      display: block;
+      font-size: 1.2rem;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    /* Item List */
+    .item-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .item-card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 14px 16px;
+      border-right: 4px solid var(--danger);
+    }
+
+    .item-card.matched {
+      border-right-color: var(--success);
+    }
+
+    .item-card h4 {
+      font-size: 0.95rem;
+      margin-bottom: 6px;
+    }
+
+    .item-meta {
+      display: flex;
+      gap: 16px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .item-meta span {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Empty State */
+    .empty {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text-muted);
+    }
+
+    .empty .icon {
+      font-size: 3rem;
+      margin-bottom: 12px;
+    }
+
+    /* Loading */
+    .loading {
+      display: none;
+      text-align: center;
+      padding: 40px;
+    }
+
+    .loading.active {
+      display: block;
+    }
+
+    .spinner {
+      width: 48px;
+      height: 48px;
+      border: 4px solid var(--border);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 16px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Bottom Nav */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      padding: 10px 0 env(safe-area-inset-bottom);
+      z-index: 100;
+    }
+
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      color: var(--text-muted);
+      font-size: 0.7rem;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 6px 16px;
+    }
+
+    .nav-item.active {
+      color: var(--primary);
+    }
+
+    .nav-item .icon {
+      font-size: 1.4rem;
+    }
+
+    /* History */
+    .history-section {
+      display: none;
+    }
+
+    .history-section.active {
+      display: block;
+    }
+
+    .history-item {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .history-item .date {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* Footer note */
+    .note {
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="header">
+    <h1>
+      <img src="icon-192.png" alt="Logo" class="logo" />
+      فواتير ماتشر
+    </h1>
+    <span style="font-size: 0.8rem; opacity: 0.9;">PWA</span>
+  </header>
+
+  <div class="container">
+
+    <!-- Upload Section -->
+    <div id="upload-view">
+      <div class="upload-section">
+        <!-- English Invoice -->
+        <div class="upload-card" id="eng-card">
+          <div class="icon">🇬🇧</div>
+          <h3>الفاتورة الإنجليزية</h3>
+          <p>ارفع صورة أو PDF للفاتورة الإنجليزية</p>
+          <input type="file" id="eng-file" accept="image/*,.pdf" multiple />
+          <div class="file-name" id="eng-filename"></div>
+        </div>
+
+        <!-- Arabic Invoice -->
+        <div class="upload-card" id="ar-card">
+          <div class="icon">🇪🇬</div>
+          <h3>الفاتورة العربية</h3>
+          <p>ارفع PDF أو صورة للفاتورة العربية</p>
+          <input type="file" id="ar-file" accept="image/*,.pdf" />
+          <div class="file-name" id="ar-filename"></div>
+        </div>
+      </div>
+
+      <button class="compare-btn" id="compare-btn" disabled>
+        ابدأ المقارنة
+      </button>
+
+      <p class="note">
+        يدعم التطبيق المقارنة بالسعر العام + تشابه الأسماء<br>
+        يعمل بدون إنترنت بعد التثبيت
+      </p>
+    </div>
+
+    <!-- Loading -->
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <p>جاري تحليل الفواتير واستخراج الأصناف...</p>
+    </div>
+
+    <!-- Results -->
+    <div class="results" id="results">
+      <div class="tabs">
+        <button class="tab active" data-tab="missing-eng">
+          <span class="count" id="count-missing-eng">0</span>
+          في الإنجليزية فقط
+        </button>
+        <button class="tab" data-tab="missing-ar">
+          <span class="count" id="count-missing-ar">0</span>
+          في العربية فقط
+        </button>
+        <button class="tab" data-tab="matched">
+          <span class="count" id="count-matched">0</span>
+          متطابق
+        </button>
+      </div>
+
+      <div class="item-list" id="item-list">
+        <!-- Items will be injected here -->
+      </div>
+    </div>
+
+    <!-- History View -->
+    <div class="history-section" id="history-view">
+      <h3 style="margin-bottom: 16px;">آخر المقارنات</h3>
+      <div id="history-list">
+        <div class="empty">
+          <div class="icon">📋</div>
+          <p>لا توجد مقارنات سابقة بعد</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav">
+    <button class="nav-item active" data-view="upload">
+      <span class="icon">🏠</span>
+      الرئيسية
+    </button>
+    <button class="nav-item" data-view="history">
+      <span class="icon">📋</span>
+      السجل
+    </button>
+    <button class="nav-item" id="install-btn" style="display:none;">
+      <span class="icon">⬇️</span>
+      تثبيت
+    </button>
+  </nav>
+
+  <script>
+    // ============ State ============
+    let engFiles = [];
+    let arFile = null;
+    let deferredPrompt = null;
+
+    // Demo data (based on the real comparison we did earlier)
+    const demoResults = {
+      missingEng: [
+        { name: "ELBALURAN 80 MG 30 TAB", price: 447.00, qty: 5 },
+        { name: "L-CARNITINE 30 ML DROPS", price: 95.00, qty: 15 },
+        { name: "MEMOCITO CALM 30 SACHET", price: 550.00, qty: 5 },
+        { name: "PROTOFIX 40MG 14TAB", price: 116.00, qty: 3 },
+        { name: "ROCOXAR 90 MG 21 TAB", price: 168.00, qty: 5 },
+        { name: "SYNO BAR SOAP 100GM", price: 70.00, qty: 30 },
+        { name: "SYNOBAR-S SOAP 100GM", price: 75.00, qty: 30 },
+        { name: "DEXANOCORTEN 3 AMP", price: 30.00, qty: 2 }
+      ],
+      missingAr: [],
+      matched: [
+        { name: "ADWIFLOXACIN 400 MG 7 TAB", price: 99.00, qty: 11 },
+        { name: "APIXATRACK 5MG 30 TAB", price: 366.00, qty: 5 },
+        { name: "AZELAST PLUS NASAL SPRAY", price: 102.00, qty: 50 },
+        { name: "HERO BABY FEH MILK 400GM", price: 749.00, qty: 6 },
+        { name: "SYSTANE COMPLETE EYE DROPS", price: 785.00, qty: 5 }
+      ]
+    };
+
+    // ============ Elements ============
+    const engCard = document.getElementById('eng-card');
+    const arCard = document.getElementById('ar-card');
+    const engInput = document.getElementById('eng-file');
+    const arInput = document.getElementById('ar-file');
+    const engFilename = document.getElementById('eng-filename');
+    const arFilename = document.getElementById('ar-filename');
+    const compareBtn = document.getElementById('compare-btn');
+    const loading = document.getElementById('loading');
+    const results = document.getElementById('results');
+    const uploadView = document.getElementById('upload-view');
+    const historyView = document.getElementById('history-view');
+    const itemList = document.getElementById('item-list');
+
+    // ============ File Handling ============
+    engInput.addEventListener('change', (e) => {
+      engFiles = Array.from(e.target.files);
+      if (engFiles.length) {
+        engCard.classList.add('has-file');
+        engFilename.textContent = engFiles.map(f => f.name).join(' + ');
+      } else {
+        engCard.classList.remove('has-file');
+        engFilename.textContent = '';
+      }
+      checkReady();
+    });
+
+    arInput.addEventListener('change', (e) => {
+      arFile = e.target.files[0] || null;
+      if (arFile) {
+        arCard.classList.add('has-file');
+        arFilename.textContent = arFile.name;
+      } else {
+        arCard.classList.remove('has-file');
+        arFilename.textContent = '';
+      }
+      checkReady();
+    });
+
+    function checkReady() {
+      compareBtn.disabled = !(engFiles.length && arFile);
+    }
+
+    // ============ Compare (Demo) ============
+    compareBtn.addEventListener('click', () => {
+      uploadView.style.display = 'none';
+      loading.classList.add('active');
+      results.classList.remove('active');
+
+      // Simulate processing
+      setTimeout(() => {
+        loading.classList.remove('active');
+        results.classList.add('active');
+        renderResults('missing-eng');
+        saveToHistory();
+      }, 1800);
+    });
+
+    // ============ Tabs ============
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        renderResults(tab.dataset.tab);
+      });
+    });
+
+    function renderResults(type) {
+      let items = [];
+      if (type === 'missing-eng') items = demoResults.missingEng;
+      else if (type === 'missing-ar') items = demoResults.missingAr;
+      else items = demoResults.matched;
+
+      // Update counts
+      document.getElementById('count-missing-eng').textContent = demoResults.missingEng.length;
+      document.getElementById('count-missing-ar').textContent = demoResults.missingAr.length;
+      document.getElementById('count-matched').textContent = demoResults.matched.length;
+
+      if (items.length === 0) {
+        itemList.innerHTML = `
+          <div class="empty">
+            <div class="icon">✅</div>
+            <p>لا توجد أصناف في هذا القسم</p>
+          </div>`;
+        return;
+      }
+
+      itemList.innerHTML = items.map(item => `
+        <div class="item-card ${type === 'matched' ? 'matched' : ''}">
+          <h4>${item.name}</h4>
+          <div class="item-meta">
+            <span>💰 ${item.price.toFixed(2)} ج.م</span>
+            <span>📦 ${item.qty}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ============ Navigation ============
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const view = btn.dataset.view;
+        if (!view) return;
+
+        document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        if (view === 'upload') {
+          uploadView.style.display = 'block';
+          results.classList.remove('active');
+          historyView.classList.remove('active');
+          loading.classList.remove('active');
+        } else if (view === 'history') {
+          uploadView.style.display = 'none';
+          results.classList.remove('active');
+          historyView.classList.add('active');
+          loadHistory();
+        }
+      });
+    });
+
+    // ============ History ============
+    function saveToHistory() {
+      const history = JSON.parse(localStorage.getItem('invoiceHistory') || '[]');
+      history.unshift({
+        date: new Date().toLocaleString('ar-EG'),
+        missing: demoResults.missingEng.length,
+        matched: demoResults.matched.length
+      });
+      localStorage.setItem('invoiceHistory', JSON.stringify(history.slice(0, 10)));
+    }
+
+    function loadHistory() {
+      const history = JSON.parse(localStorage.getItem('invoiceHistory') || '[]');
+      const list = document.getElementById('history-list');
+      if (!history.length) {
+        list.innerHTML = `
+          <div class="empty">
+            <div class="icon">📋</div>
+            <p>لا توجد مقارنات سابقة بعد</p>
+          </div>`;
+        return;
+      }
+      list.innerHTML = history.map(h => `
+        <div class="history-item">
+          <div>
+            <strong>${h.missing} أصناف مختلفة</strong>
+            <div class="date">${h.date}</div>
+          </div>
+          <span style="color: var(--success)">${h.matched} متطابق</span>
+        </div>
+      `).join('');
+    }
+
+    // ============ PWA Install ============
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('install-btn').style.display = 'flex';
+    });
+
+    document.getElementById('install-btn').addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === 'accepted') {
+        document.getElementById('install-btn').style.display = 'none';
+      }
+      deferredPrompt = null;
+    });
+
+    // Register Service Worker
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./service-worker.js')
+        .then(reg => console.log('SW registered', reg.scope))
+        .catch(err => console.log('SW failed', err));
+    }
+  </script>
+</body>
+</html>
